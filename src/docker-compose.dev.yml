@@ -1,0 +1,11 @@
+# Override para desarrollo: Vite con recarga en caliente (HMR) en lugar del build de nginx.
+# docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d --build
+services:
+  frontend:
+    build:
+      target: dev
+    environment:
+      - VITE_PROXY_TARGET=http://api-gateway:8080
+    volumes:
+      - ./frontend:/app             # Sincroniza tu código local con el contenedor
+      - /app/node_modules           # Evita sobreescribir los módulos de Node instalados en Docker

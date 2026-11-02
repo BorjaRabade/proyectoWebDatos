@@ -1,5 +1,15 @@
+# Secretos y configuración: crear src/.env a partir de la plantilla del README.
+# Uso:            docker compose up -d --build
+# Desarrollo:     docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d --build
+
+x-healthcheck-defaults: &healthcheck-defaults
+  interval: 10s
+  timeout: 5s
+  retries: 12
+  start_period: 20s
+
 services:
-  # 1. API GATEWAY
+  # 1. API GATEWAY (única puerta de entrada a los microservicios)
   api-gateway:
     build: ./api-gateway
     container_name: proyectoWD-api-gateway
@@ -7,12 +17,17 @@ services:
       - "8080:8080"
     environment:
       - PORT=8080
-      # Apuntamos a los nuevos nombres de contenedor
-      - USERS_SERVICE_URL=http://proyectoWD-users-service:3001
-      - CORE_SERVICE_URL=http://proyectoWD-core-service:3002
+      - USERS_SERVICE_URL=http://users-service:3001
+      - CORE_SERVICE_URL=http://core-service:3002
+      - ALLOWED_ORIGINS=${PUBLIC_URL:-http://localhost:3000}
     depends_on:
-      - users-service
-      - core-service
+      users-service:
+        condition: service_healthy
+      core-service:
+        condition: service_healthy
+    healthcheck:
+      <<: *healthcheck-defaults
+      test: ["CMD", "node", "-e", "fetch('http://localhost:8080/').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
     networks:
       - game-network
 
@@ -20,14 +35,19 @@ services:
   users-service:
     build: ./users-service
     container_name: proyectoWD-users-service
-    ports:
-      - "3001:3001"
     environment:
       - PORT=3001
-      # Conexión a la BBDD con su nuevo nombre (proyectoWB_usuarios) y apuntando al contenedor correcto
-      - DATABASE_URL=postgres://postgres:password@proyectoWD-postgres:5432/proyectoWB_usuarios
+      - DATABASE_URL=postgres://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD:?Define POSTGRES_PASSWORD en src/.env}@postgres-db:5432/${POSTGRES_DB:-proyectoWB_usuarios}
+      - JWT_SECRET=${JWT_SECRET:?Define JWT_SECRET en src/.env}
+      - INTERNAL_API_KEY=${INTERNAL_API_KEY:?Define INTERNAL_API_KEY en src/.env}
+      - CORE_SERVICE_URL=http://core-service:3002
+      - PUBLIC_URL=${PUBLIC_URL:-http://localhost:3000}
     depends_on:
-      - postgres-db
+      postgres-db:
+        condition: service_healthy
+    healthcheck:
+      <<: *healthcheck-defaults
+      test: ["CMD", "node", "-e", "fetch('http://localhost:3001/api/v1/users/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
     networks:
       - game-network
 
@@ -35,50 +55,59 @@ services:
   core-service:
     build: ./core-service
     container_name: proyectoWD-core-service
-    ports:
-      - "3002:3002"
     environment:
       - PORT=3002
-      # Conexión indicando explícitamente la BBDD proyectoWB_juegos
-      - MONGO_URI=mongodb://proyectoWD-mongo:27017/proyectoWB_juegos
-      - ELASTICSEARCH_URL=http://proyectoWD-elasticsearch:9200
-      - RAWG_API_KEY=${RAWG_API_KEY}
+      - MONGO_URI=mongodb://mongo-db:27017/proyectoWB_juegos
+      - ELASTICSEARCH_URL=http://elasticsearch:9200
+      - RAWG_API_KEY=${RAWG_API_KEY:-}
+      - ADMIN_API_KEY=${ADMIN_API_KEY:?Define ADMIN_API_KEY en src/.env}
+      - INTERNAL_API_KEY=${INTERNAL_API_KEY:?Define INTERNAL_API_KEY en src/.env}
+      - USERS_SERVICE_URL=http://users-service:3001
+      - PRICE_TTL_MINUTES=${PRICE_TTL_MINUTES:-360}
+      - SCRAPE_INTERVAL_MINUTES=${SCRAPE_INTERVAL_MINUTES:-360}
+      - SEED_PAGES=${SEED_PAGES:-2}
     depends_on:
-      - mongo-db
-      - elasticsearch
+      mongo-db:
+        condition: service_healthy
+      elasticsearch:
+        condition: service_healthy
+    healthcheck:
+      <<: *healthcheck-defaults
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:3002/api/v1/games/health', timeout=3)"]
     networks:
       - game-network
 
-  # 4. FRONTEND (React SPA)
+  # 4. FRONTEND (React SPA servida por nginx, que además hace de proxy de /api hacia el gateway)
   frontend:
-    build: ./frontend
+    build:
+      context: ./frontend
+      target: ${FRONTEND_TARGET:-prod}
     container_name: proyectoWD-frontend
     ports:
       - "3000:3000"
-    environment:
-      - REACT_APP_API_URL=http://localhost:8080 
-    volumes:
-      - ./frontend:/app             # Sincroniza tu código local con el contenedor
-      - /app/node_modules           # Evita sobreescribir los módulos de Node instalados en Docker
+    depends_on:
+      api-gateway:
+        condition: service_healthy
     networks:
       - game-network
 
-  # --- BASES DE DATOS ---
+  # --- BASES DE DATOS (puertos publicados solo en localhost para depuración) ---
 
-  # PostgreSQL (Para Usuarios)
+  # PostgreSQL (Para Usuarios). El esquema lo crean las migraciones del users-service.
   postgres-db:
     image: postgres:15-alpine
     container_name: proyectoWD-postgres
     environment:
-      - POSTGRES_USER=postgres
-      - POSTGRES_PASSWORD=password
-      - POSTGRES_DB=proyectoWB_usuarios
+      - POSTGRES_USER=${POSTGRES_USER:-postgres}
+      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD:?Define POSTGRES_PASSWORD en src/.env}
+      - POSTGRES_DB=${POSTGRES_DB:-proyectoWB_usuarios}
     ports:
-      - "5434:5432"
+      - "127.0.0.1:5434:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
-      # AÑADE ESTA LÍNEA PARA INICIALIZAR LAS TABLAS:
-      - ./postgres-init/init.sql:/docker-entrypoint-initdb.d/init.sql
+    healthcheck:
+      <<: *healthcheck-defaults
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
     networks:
       - game-network
 
@@ -87,9 +116,12 @@ services:
     image: mongo:8
     container_name: proyectoWD-mongo
     ports:
-      - "27017:27017"
+      - "127.0.0.1:27017:27017"
     volumes:
       - mongo_data:/data/db
+    healthcheck:
+      <<: *healthcheck-defaults
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
     networks:
       - game-network
 
@@ -99,12 +131,16 @@ services:
     container_name: proyectoWD-elasticsearch
     environment:
       - discovery.type=single-node
-      - xpack.security.enabled=false 
+      - xpack.security.enabled=false
       - ES_JAVA_OPTS=-Xms512m -Xmx512m
     ports:
-      - "9201:9200"
+      - "127.0.0.1:9201:9200"
     volumes:
       - es_data:/usr/share/elasticsearch/data
+    healthcheck:
+      <<: *healthcheck-defaults
+      start_period: 40s
+      test: ["CMD-SHELL", "curl -fs 'http://localhost:9200/_cluster/health?wait_for_status=yellow&timeout=5s' || exit 1"]
     networks:
       - game-network
 

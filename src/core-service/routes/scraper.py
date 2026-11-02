@@ -1,29 +1,23 @@
-from fastapi import APIRouter, Request, HTTPException
-from services.scraper import scrape_store_example
+from fastapi import APIRouter, Depends, HTTPException, Query
 
-router = APIRouter()
+from dependencies import get_db, get_es, require_admin
+from services import catalog, pricing, scheduler
 
-@router.post("/trigger/{game_id}")
-async def trigger_scraper(game_id: str, request: Request):
-    db = request.app.state.mongo_db
-    
-    # URL ficticia que leerías de tu catálogo de juegos
-    target_url = f"https://tienda-ejemplo.com/juegos/{game_id}"
-    
-    # Ejecutar el scraper asíncrono
-    scraped_data = await scrape_store_example(game_id, target_url)
-    
-    if not scraped_data:
-        raise HTTPException(status_code=500, detail="Fallo al extraer datos de la tienda")
-        
-    try:
-        # Guardar directamente en el histórico de precios
-        result = db.price_history.insert_one(scraped_data)
-        scraped_data["_id"] = str(result.inserted_id)
-        
-        return {
-            "message": "Scraping ejecutado y precio guardado", 
-            "data": scraped_data
-        }
-    except Exception as e:
-        raise HTTPException(status_code=500, detail=f"Error al guardar en BD: {str(e)}")
+router = APIRouter(dependencies=[Depends(require_admin)])
+
+
+@router.post("/trigger/{game_id}", summary="Fuerza el scraping de un juego (admin)")
+def trigger_scraper(game_id: str, country: str = Query("ES", pattern=r"^[A-Za-z]{2}$"),
+                    db=Depends(get_db), es=Depends(get_es)):
+    game = catalog.get_game(db, es, game_id)
+    if game is None:
+        raise HTTPException(status_code=404, detail="Juego no encontrado en el catálogo")
+    if not game.get("steam_app_id") and not game.get("cheapshark_id"):
+        raise HTTPException(status_code=422, detail="No se conoce ninguna tienda para este juego")
+    captured = pricing.refresh_prices(db, game, country.upper())
+    return {"message": "Scraping ejecutado", "game_id": game_id, "captured_offers": captured}
+
+
+@router.post("/refresh-tracked", summary="Ejecuta ahora el refresco periódico de precios (admin)")
+def refresh_tracked(db=Depends(get_db)):
+    return {"refreshed": scheduler.refresh_tracked_games(db)}

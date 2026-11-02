@@ -1,23 +1,28 @@
 const express = require('express');
 const router = express.Router();
-const { register, login } = require('../controllers/auth.controller');
 const { getPreferences, updatePreferences } = require('../controllers/users.controller');
-const { getWishlist, addGame, removeGame } = require('../controllers/wishlist.controller');
+const { getWishlist, addGame, reorder, removeGame } = require('../controllers/wishlist.controller');
 const { createAlert, deleteAlert, getAlerts } = require('../controllers/alerts.controller');
+const { getNotifications, markAsRead, markAllAsRead } = require('../controllers/notifications.controller');
 const verifyToken = require('../middleware/auth.middleware');
 
-// Rutas Públicas
-router.post('/auth/register', register);
-router.post('/auth/login', login);
+// Todas las rutas /me requieren Token Bearer
+router.use('/me', verifyToken);
 
-// Rutas Protegidas (Requieren Token Bearer)
-router.get('/me/preferences', verifyToken, getPreferences);
-router.put('/me/preferences', verifyToken, updatePreferences);
-router.get('/me/wishlist', verifyToken, getWishlist);
-router.post('/me/wishlist', verifyToken, addGame);
-router.delete('/me/wishlist/:gameId', verifyToken, removeGame);
-router.post('/me/alerts', verifyToken, createAlert);
-router.delete('/me/alerts/:alertId', verifyToken, deleteAlert);
-router.get('/me/alerts', verifyToken, getAlerts);
+router.get('/me/preferences', getPreferences);
+router.put('/me/preferences', updatePreferences);
+
+router.get('/me/wishlist', getWishlist);
+router.post('/me/wishlist', addGame);
+router.patch('/me/wishlist/reorder', reorder);
+router.delete('/me/wishlist/:gameId', removeGame);
+
+router.get('/me/alerts', getAlerts);
+router.post('/me/alerts', createAlert);
+router.delete('/me/alerts/:alertId', deleteAlert);
+
+router.get('/me/notifications', getNotifications);
+router.post('/me/notifications/read-all', markAllAsRead);
+router.patch('/me/notifications/:notificationId/read', markAsRead);
 
 module.exports = router;

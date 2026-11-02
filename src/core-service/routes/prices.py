@@ -1,49 +1,44 @@
-from fastapi import APIRouter, Request, HTTPException
-from pydantic import BaseModel
-from typing import List
-from datetime import datetime
+from typing import Literal, Optional
+
+from fastapi import APIRouter, Depends, HTTPException
+from pydantic import BaseModel, Field
+
+from dependencies import get_db, require_admin
+from services import pricing
+from services.sources import Offer
 
 router = APIRouter()
 
-# Esquema de datos para registrar un precio
+
 class PriceEntryModel(BaseModel):
-    game_id: str
-    shop: str
-    actual_price: float
-    format: str  # "Físico" o "Digital"
-    currency: str
+    """Precio introducido manualmente (p. ej. tiendas físicas sin web scrapeable)."""
 
-@router.post("")
-def record_price(price: PriceEntryModel, request: Request):
-    db = request.app.state.mongo_db
-    
-    # Convertir a diccionario y añadir la fecha exacta de captura
-    price_dict = price.dict()
-    price_dict["capture_date"] = datetime.utcnow()
-    
-    try:
-        # Insertar en la colección 'price_history'
-        result = db.price_history.insert_one(price_dict)
-        
-        # Preparar la respuesta (convirtiendo el ObjectId de Mongo a string)
-        price_dict["_id"] = str(result.inserted_id)
-        return {"message": "Precio registrado en el histórico", "data": price_dict}
-    except Exception as e:
-        raise HTTPException(status_code=500, detail=f"Error al guardar precio: {str(e)}")
+    game_id: str = Field(pattern=r"^[a-z0-9][a-z0-9_-]{0,254}$")
+    shop: str = Field(min_length=1, max_length=100)
+    actual_price: float = Field(gt=0)
+    regular_price: Optional[float] = Field(default=None, gt=0)
+    format: Literal["Physical", "Digital"]
+    edition: str = "Standard"
+    currency: Literal["EUR", "USD", "GBP"]
+    country: str = Field(pattern=r"^[A-Z]{2}$", description="País de la tienda (ISO alfa-2)")
+    url: Optional[str] = None
 
-@router.get("/{game_id}")
-def get_price_history(game_id: str, request: Request):
-    db = request.app.state.mongo_db
-    
-    try:
-        # Buscar todos los precios de ese juego y ordenarlos cronológicamente
-        cursor = db.price_history.find({"game_id": game_id}).sort("capture_date", 1)
-        
-        history = []
-        for doc in cursor:
-            doc["_id"] = str(doc["_id"])  # Convertir ObjectId para que sea serializable en JSON
-            history.append(doc)
-            
-        return history
-    except Exception as e:
-        raise HTTPException(status_code=500, detail=f"Error al obtener histórico: {str(e)}")
+
+@router.post("", dependencies=[Depends(require_admin)], summary="Registra un precio manual en el histórico (admin)")
+def record_price(price: PriceEntryModel, db=Depends(get_db)):
+    if db.games.count_documents({"game_id": price.game_id}, limit=1) == 0:
+        raise HTTPException(status_code=404, detail="Juego no encontrado en el catálogo")
+    regular = price.regular_price or price.actual_price
+    offer = Offer(
+        shop=price.shop,
+        price=price.actual_price,
+        regular_price=regular,
+        discount_percent=max(0, round((1 - price.actual_price / regular) * 100)),
+        currency=price.currency,
+        region=price.country,
+        format=price.format,
+        edition=price.edition,
+        url=price.url,
+        source="manual",
+    )
+    return {"message": "Precio registrado en el histórico", "data": pricing.record_manual_price(db, price.game_id, offer)}

@@ -1,6 +1,7 @@
-FROM node:20-alpine
+FROM node:22-alpine
 
 WORKDIR /app
+ENV NODE_ENV=production
 
 # Instalar dependencias
 COPY package*.json ./
@@ -11,6 +12,7 @@ COPY . .
 
 # Exponer el puerto
 EXPOSE 8080
+USER node
 
 # Comando para iniciar
-CMD ["npm", "start"]
+CMD ["node", "index.js"]
