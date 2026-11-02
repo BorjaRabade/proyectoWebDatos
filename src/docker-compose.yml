@@ -1,0 +1,120 @@
+services:
+  # 1. API GATEWAY
+  api-gateway:
+    build: ./api-gateway
+    container_name: proyectoWD-api-gateway
+    ports:
+      - "8080:8080"
+    environment:
+      - PORT=8080
+      # Apuntamos a los nuevos nombres de contenedor
+      - USERS_SERVICE_URL=http://proyectoWD-users-service:3001
+      - CORE_SERVICE_URL=http://proyectoWD-core-service:3002
+    depends_on:
+      - users-service
+      - core-service
+    networks:
+      - game-network
+
+  # 2. MICROSERVICIO 1: Users & Preferences (Node.js)
+  users-service:
+    build: ./users-service
+    container_name: proyectoWD-users-service
+    ports:
+      - "3001:3001"
+    environment:
+      - PORT=3001
+      # Conexión a la BBDD con su nuevo nombre (proyectoWB_usuarios) y apuntando al contenedor correcto
+      - DATABASE_URL=postgres://postgres:password@proyectoWD-postgres:5432/proyectoWB_usuarios
+    depends_on:
+      - postgres-db
+    networks:
+      - game-network
+
+  # 3. MICROSERVICIO 2: Core & AI Engine (Python)
+  core-service:
+    build: ./core-service
+    container_name: proyectoWD-core-service
+    ports:
+      - "3002:3002"
+    environment:
+      - PORT=3002
+      # Conexión indicando explícitamente la BBDD proyectoWB_juegos
+      - MONGO_URI=mongodb://proyectoWD-mongo:27017/proyectoWB_juegos
+      - ELASTICSEARCH_URL=http://proyectoWD-elasticsearch:9200
+      - RAWG_API_KEY=${RAWG_API_KEY}
+    depends_on:
+      - mongo-db
+      - elasticsearch
+    networks:
+      - game-network
+
+  # 4. FRONTEND (React SPA)
+  frontend:
+    build: ./frontend
+    container_name: proyectoWD-frontend
+    ports:
+      - "3000:3000"
+    environment:
+      - REACT_APP_API_URL=http://localhost:8080 
+    volumes:
+      - ./frontend:/app             # Sincroniza tu código local con el contenedor
+      - /app/node_modules           # Evita sobreescribir los módulos de Node instalados en Docker
+    networks:
+      - game-network
+
+  # --- BASES DE DATOS ---
+
+  # PostgreSQL (Para Usuarios)
+  postgres-db:
+    image: postgres:15-alpine
+    container_name: proyectoWD-postgres
+    environment:
+      - POSTGRES_USER=postgres
+      - POSTGRES_PASSWORD=password
+      - POSTGRES_DB=proyectoWB_usuarios
+    ports:
+      - "5434:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      # AÑADE ESTA LÍNEA PARA INICIALIZAR LAS TABLAS:
+      - ./postgres-init/init.sql:/docker-entrypoint-initdb.d/init.sql
+    networks:
+      - game-network
+
+  # MongoDB (Para Histórico y Catálogo)
+  mongo-db:
+    image: mongo:8
+    container_name: proyectoWD-mongo
+    ports:
+      - "27017:27017"
+    volumes:
+      - mongo_data:/data/db
+    networks:
+      - game-network
+
+  # ElasticSearch (Para Búsqueda Difusa)
+  elasticsearch:
+    image: docker.elastic.co/elasticsearch/elasticsearch:8.10.2
+    container_name: proyectoWD-elasticsearch
+    environment:
+      - discovery.type=single-node
+      - xpack.security.enabled=false 
+      - ES_JAVA_OPTS=-Xms512m -Xmx512m
+    ports:
+      - "9201:9200"
+    volumes:
+      - es_data:/usr/share/elasticsearch/data
+    networks:
+      - game-network
+
+# Definición de volúmenes para persistencia de datos
+volumes:
+  postgres_data:
+  mongo_data:
+  es_data:
+
+# Definición de la red interna
+networks:
+  game-network:
+    driver: bridge

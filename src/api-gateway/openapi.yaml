@@ -1,0 +1,307 @@
+openapi: 3.0.0
+info:
+  title: API Comparador de Videojuegos
+  description: Interfaz programática para consultar preferencias, listas de deseados, alertas e histórico de precios.
+  version: 1.0.0
+servers:
+  - url: http://localhost:8080
+    description: Servidor Local (API Gateway)
+tags:
+  - name: Usuarios
+    description: Gestión de preferencias y configuración del usuario
+  - name: Wishlist
+    description: Gestión de juegos deseados
+  - name: Alertas
+    description: Notificaciones de bajada de precio
+  - name: Core & Juegos
+    description: Estado del microservicio Core y sus bases de datos
+  - name: Precios
+    description: Registro y consulta de precios de videojuegos
+
+paths:
+  /api/v1/users/me/preferences:
+    get:
+      summary: Obtiene las preferencias del usuario actual
+      tags: [Usuarios]
+      responses:
+        '200':
+          description: OK
+    put:
+      summary: Actualiza las preferencias del usuario
+      tags: [Usuarios]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PreferencesInput'
+      responses:
+        '200':
+          description: OK
+
+  /api/v1/users/me/wishlist:
+    get:
+      summary: Obtiene la lista de deseados ordenada por prioridad
+      tags: [Wishlist]
+      responses:
+        '200':
+          description: OK
+    post:
+      summary: Añade un videojuego a la lista de deseados
+      tags: [Wishlist]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                game_id:
+                  type: string
+                  example: "game_cyberpunk2077"
+                priority:
+                  type: integer
+                  example: 1
+      responses:
+        '201':
+          description: Creado
+          
+  /api/v1/users/me/wishlist/{gameId}:
+    delete:
+      summary: Elimina un juego de la lista de deseados
+      tags: [Wishlist]
+      parameters:
+        - in: path
+          name: gameId
+          required: true
+          schema:
+            type: string
+          example: "game_cyberpunk2077"
+      responses:
+        '200':
+          description: Eliminado con éxito
+
+  /api/v1/users/me/alerts:
+    post:
+      summary: Crea una alerta de precio para un juego
+      tags: [Alertas]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                game_id:
+                  type: string
+                  example: "game_eldenring"
+                target_price:
+                  type: number
+                  example: 29.99
+      responses:
+        '201':
+          description: Alerta creada
+          
+  /api/v1/users/me/alerts/{alertId}:
+    delete:
+      summary: Elimina una alerta activa
+      tags: [Alertas]
+      parameters:
+        - in: path
+          name: alertId
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Alerta eliminada
+
+  /api/v1/games/health:
+    get:
+      summary: Comprueba el estado del microservicio Core y sus bases de datos
+      tags:
+        - Core & Juegos
+      responses:
+        '200':
+          description: OK
+
+  /api/v1/games:
+    post:
+      summary: Añade un nuevo juego al catálogo (MongoDB + ElasticSearch)
+      tags: [Core & Juegos]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                game_id:
+                  type: string
+                  example: "cyberpunk_2077"
+                title:
+                  type: string
+                  example: "Cyberpunk 2077"
+                genres:
+                  type: array
+                  items:
+                    type: string
+                  example: ["RPG", "Acción"]
+      responses:
+        '200':
+          description: Juego guardado
+
+  /api/v1/games/search:
+    get:
+      summary: Búsqueda rápida de juegos mediante texto (Fuzzy Search)
+      tags: [Core & Juegos]
+      parameters:
+        - in: query
+          name: q
+          required: true
+          schema:
+            type: string
+          description: "Título del juego a buscar (ej. 'ciberpunk')"
+      responses:
+        '200':
+          description: Resultados de la búsqueda
+  /api/v1/prices:
+    post:
+      summary: Registra un nuevo precio capturado de una tienda
+      tags: [Precios]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                game_id:
+                  type: string
+                  example: "rdr2"
+                shop:
+                  type: string
+                  example: "Steam"
+                actual_price:
+                  type: number
+                  example: 59.99
+                format:
+                  type: string
+                  example: "Digital"
+                currency:
+                  type: string
+                  example: "EUR"
+      responses:
+        '200':
+          description: Precio registrado correctamente
+
+  /api/v1/prices/{gameId}:
+    get:
+      summary: Obtiene el histórico de precios de un juego específico
+      tags: [Precios]
+      parameters:
+        - in: path
+          name: gameId
+          required: true
+          schema:
+            type: string
+          example: "rdr2"
+      responses:
+        '200':
+          description: Histórico devuelto correctamente
+
+  /api/v1/scraper/trigger/{gameId}:
+    post:
+      summary: Ejecuta el motor de web scraping para un juego
+      tags: [Scraper]
+      parameters:
+        - in: path
+          name: gameId
+          required: true
+          schema:
+            type: string
+          example: "cyberpunk_2077"
+      responses:
+        '200':
+          description: Precio extraído y guardado correctamente
+
+  /api/v1/metadata/{gameTitle}:
+    get:
+      summary: Obtiene metadatos de un videojuego desde una API externa (RAWG/IGDB)
+      tags: [Metadatos Externos]
+      parameters:
+        - in: path
+          name: gameTitle
+          required: true
+          schema:
+            type: string
+          example: "cyberpunk 2077"
+      responses:
+        '200':
+          description: Metadatos recuperados
+  /api/v1/users/auth/register:
+    post:
+      summary: Registra un nuevo usuario
+      tags: [Usuarios]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                email:
+                  type: string
+                  example: "usuario@test.com"
+                password:
+                  type: string
+                  example: "123456"
+                country:
+                  type: string
+                  example: "ES"
+                currency:
+                  type: string
+                  example: "EUR"
+                monthly_budget:
+                  type: number
+                  example: 50.00
+      responses:
+        '201':
+          description: Usuario registrado
+
+  /api/v1/users/auth/login:
+    post:
+      summary: Inicia sesión y obtiene el token JWT
+      tags: [Usuarios]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                email:
+                  type: string
+                  example: "usuario@test.com"
+                password:
+                  type: string
+                  example: "123456"
+      responses:
+        '200':
+          description: Login exitoso con Token devuelto
+
+components:
+  schemas:
+    PreferencesInput:
+      type: object
+      properties:
+        country:
+          type: string
+          example: 'US'
+        currency:
+          type: string
+          example: 'USD'
+        monthly_budget:
+          type: number
+          example: 120.50
