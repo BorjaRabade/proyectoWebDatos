@@ -13,7 +13,7 @@ const resources = {
   de: { translation: de }
 };
 
-// Obtenemos el idioma preferido del localStorage si existe, o 'es' por defecto
+// Idioma guardado (se sincroniza con las preferencias del usuario al iniciar sesión) o 'es' por defecto
 const savedLanguage = localStorage.getItem('app_lang') || 'es';
 
 i18n
@@ -26,5 +26,9 @@ i18n
       escapeValue: false // React ya hace escape para prevenir XSS
     }
   });
+
+// Mantener el atributo lang del documento acorde al idioma (accesibilidad y formatos)
+document.documentElement.lang = i18n.language;
+i18n.on('languageChanged', (lng) => { document.documentElement.lang = lng; });
 
 export default i18n;

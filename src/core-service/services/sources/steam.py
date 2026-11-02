@@ -19,6 +19,7 @@ STORE_URL = "https://store.steampowered.com/app/{app_id}/"
 AGE_GATE_COOKIES = {"birthtime": "0", "lastagecheckage": "1-0-1970", "wants_mature_content": "1"}
 BROWSER_UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Safari/537.36"
 BUY_PREFIX_RE = re.compile(r"^(Buy|Pre-Purchase|Pre-order)\s+", re.IGNORECASE)
+BUNDLE_RE = re.compile(r"\bbundle\b", re.IGNORECASE)
 
 
 def parse_store_page(html: str, app_id: str, country: str) -> list[Offer]:
@@ -46,7 +47,12 @@ def parse_store_page(html: str, app_id: str, country: str) -> list[Offer]:
 
         heading = block.select_one("h2.title, h1")
         edition = BUY_PREFIX_RE.sub("", heading.get_text(" ", strip=True)) if heading else base_title
+        # Los bundles (packs con otros juegos) no son ediciones del juego: se descartan
+        if BUNDLE_RE.search(edition) or any("bundle" in cls for cls in block.get("class", [])):
+            continue
         edition = edition.strip("“”\"' ") or "Standard"
+        if base_title and edition.casefold().startswith(f"{base_title} - ".casefold()):
+            edition = edition[len(base_title) + 3:]
         if edition.casefold() in (base_title.casefold(), f"{base_title} standard edition".casefold(), "standard edition"):
             edition = "Standard"
         if edition in seen_editions:

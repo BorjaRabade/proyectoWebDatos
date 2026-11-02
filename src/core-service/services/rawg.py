@@ -48,10 +48,18 @@ def list_games(page: int = 1, page_size: int = 40, **filters) -> list[dict]:
     return [to_game(r) for r in data.get("results", [])]
 
 
+MARKDOWN_HEADING_RE = re.compile(r"^#{1,6}\s*", re.MULTILINE)
+
+
+def clean_description(text: str) -> str:
+    """description_raw de RAWG trae marcas de encabezado Markdown (###Setting)."""
+    return MARKDOWN_HEADING_RE.sub("", text or "").strip()
+
+
 def details(rawg_id: int) -> dict:
     data = _get(f"/games/{rawg_id}")
     game = to_game(data)
-    game["description"] = data.get("description_raw") or ""
+    game["description"] = clean_description(data.get("description_raw") or "")
     return game
 
 

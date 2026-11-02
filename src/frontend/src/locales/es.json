@@ -1,82 +1,65 @@
 {
-  "app": {
-    "title": "🎮 GamePrice Tracker",
-    "subtitle": "Encuentra el mejor precio siempre",
-    "tab_search": "🔍 Buscador",
-    "tab_profile": "👤 Mi Perfil",
-    "logout": "Cerrar Sesión"
+  "app": { "tagline": "Compara precios de videojuegos en tiendas digitales y físicas" },
+  "common": { "loading": "Cargando...", "error": "Ha ocurrido un error. Inténtalo de nuevo.", "clear": "Limpiar" },
+  "nav": {
+    "main": "Navegación principal", "home": "Inicio", "wishlist": "Lista de deseados", "alerts": "Alertas",
+    "upcoming": "Próximos lanzamientos", "settings": "Ajustes", "logout": "Cerrar sesión"
   },
   "auth": {
-    "login_title": "🔑 Iniciar Sesión",
-    "register_title": "📝 Registrarse",
-    "email": "Correo Electrónico:",
-    "password": "Contraseña:",
-    "btn_login": "Entrar",
-    "btn_register": "Registrarse",
-    "no_account": "¿No tienes cuenta?",
-    "has_account": "¿Ya tienes cuenta?",
-    "link_register": "Regístrate aquí",
-    "link_login": "Inicia sesión",
-    "register_success": "¡Registro exitoso! Por favor, inicia sesión.",
-    "error_unexpected": "Ocurrió un error inesperado"
+    "login_title": "Iniciar sesión", "register_title": "Crear cuenta", "email": "Correo electrónico", "password": "Contraseña",
+    "btn_login": "Entrar", "btn_register": "Registrarse", "no_account": "¿No tienes cuenta?", "has_account": "¿Ya tienes cuenta?",
+    "link_register": "Regístrate aquí", "link_login": "Inicia sesión", "register_success": "Registro completado. Ya puedes iniciar sesión.",
+    "error_unexpected": "Error inesperado en el servidor", "or": "o", "steam": "Entrar con Steam",
+    "steam_error": "No se pudo completar el inicio de sesión con Steam."
   },
-  "search": {
-    "placeholder": "Buscar videojuego (ej. rdr2)...",
-    "btn_searching": "Buscando...",
-    "btn_search": "Buscar",
-    "id": "ID:",
-    "genres": "Géneros:",
-    "no_results": "No se encontraron juegos."
+  "home": {
+    "search_title": "Busca tu próximo juego", "placeholder": "Título, saga o palabra clave (admite erratas)...", "genre": "Género",
+    "all_genres": "Todos los géneros", "btn_search": "Buscar", "searching": "Buscando...", "results": "Resultados",
+    "no_results": "No se encontraron juegos.", "trending": "Mejores ofertas", "trending_empty": "Todavía no hay ofertas capturadas. Abre la ficha de un juego para comparar sus precios.",
+    "top_rated": "Mejor valorados"
   },
-  "profile": {
-    "loading": "Cargando datos del usuario...",
-    "title": "👤 Mi Perfil y Preferencias",
-    "config_title": "⚙️ Configuración Económica",
-    "country": "País (Código de 2 letras):",
-    "country_ph": "Ej: ES",
-    "currency": "Moneda:",
-    "currency_ph": "Ej: EUR",
-    "budget": "Presupuesto Mensual:",
-    "language": "Idioma Principal:",
-    "lang_es": "Español",
-    "lang_en": "English",
-    "lang_fr": "Français",
-    "lang_de": "Deutsch",
-    "btn_saving": "Guardando...",
-    "btn_save": "Guardar Cambios",
-    "msg_success": "✅ Preferencias actualizadas correctamente",
-    "msg_error": "❌ Error al guardar preferencias",
-    "wishlist_title": "⭐ Mi Lista de Deseados",
-    "wishlist_empty": "Tu lista de deseados está vacía.",
-    "wishlist_added": "Añadido el:",
-    "btn_delete": "Eliminar",
-    "alerts_title": "🔔 Mis Alertas de Precio",
-    "alerts_empty": "No tienes alertas activas.",
-    "target_price": "Precio Objetivo:",
-    "btn_remove": "Borrar"
+  "game": {
+    "back": "Volver", "not_found": "Este juego no existe en el catálogo.", "release": "Lanzamiento", "synopsis": "Sinopsis",
+    "add_wishlist": "Añadir a la lista", "wishlist_ok": "Añadido a tu lista de deseados.", "wishlist_err": "No se pudo añadir a la lista.",
+    "offers_title": "Comparativa de precios", "refresh": "Actualizar", "loading_prices": "Consultando tiendas...",
+    "updated": "Precios actualizados: {{date}}", "th_shop": "Tienda", "th_edition": "Edición", "th_format": "Formato", "th_price": "Precio",
+    "go_store": "Ir a la tienda", "no_offers": "No hay precios disponibles para este juego.", "format_all": "Todos los formatos",
+    "digital": "Digital", "physical": "Físico", "standard": "Estándar", "original_price": "Precio original en la moneda de la tienda",
+    "history_title": "Histórico de precios (edición estándar)", "history_empty": "Aún no hay histórico de precios para este juego.",
+    "alert_title": "Alerta de precio", "alert_help": "Te avisaremos cuando el precio baje de:", "alert_ph": "Ej. 29.99",
+    "btn_alert": "Crear alerta", "alert_ok": "Alerta creada: te avisaremos por debajo de {{price}}.", "alert_err": "No se pudo crear la alerta.",
+    "best_now": "Mejor precio ahora"
   },
-  "game_details": {
-    "loading": "Cargando información de {{title}}...",
-    "btn_back": "⬅ Volver al buscador",
-    "btn_wishlist": "⭐ Añadir a Deseados",
-    "alert_label": "Avisarme si baja de:",
-    "alert_ph": "Ej: 19.99",
-    "btn_alert": "🔔 Crear Alerta",
-    "release": "Lanzamiento:",
-    "genres": "Géneros:",
-    "no_genres": "No especificado",
-    "rating": "Valoración externa:",
-    "history_title": "📉 Histórico de Precios",
-    "history_empty": "No hay histórico de precios registrado todavía.",
-    "offers_title": "🏪 Mejores Ofertas Actuales",
-    "th_shop": "Tienda",
-    "th_format": "Formato",
-    "th_currency": "Moneda",
-    "th_price": "Precio",
-    "no_offers": "Sin datos disponibles",
-    "msg_wishlist_ok": "¡Juego añadido a tu Lista de Deseados!",
-    "msg_wishlist_err": "Hubo un error al añadir el juego. (Quizá ya está en tu lista)",
-    "msg_alert_ok": "¡Alerta creada! Te avisaremos cuando baje de {{price}}",
-    "msg_alert_err": "Hubo un error al crear la alerta."
+  "wishlist": {
+    "title": "Mi lista de deseados", "empty": "Tu lista está vacía. Busca un juego y pulsa «Añadir a la lista».", "added": "Añadido el",
+    "no_price": "Sin precio", "move_up": "Subir prioridad", "move_down": "Bajar prioridad", "remove": "Eliminar",
+    "optimizer_title": "Optimizador de presupuesto", "optimizer_help": "Calcula la combinación de juegos de tu lista que más valor te da sin pasarte del presupuesto (los de arriba valen más).",
+    "budget": "Presupuesto", "btn_optimize": "Calcular mejor combinación", "optimizing": "Calculando...", "total": "Gasto", "remaining": "Te sobra",
+    "selected": "Juegos recomendados", "nothing_fits": "Ningún juego cabe en el presupuesto.", "not_selected": "Fuera del presupuesto",
+    "without_price": "Sin precio disponible"
+  },
+  "alerts": {
+    "title": "Alertas y notificaciones", "notifications_title": "Notificaciones", "notifications_empty": "No tienes notificaciones.",
+    "mark_all_read": "Marcar todo como leído", "new": "Nueva", "unread_one": "{{count}} notificación sin leer", "unread_other": "{{count}} notificaciones sin leer",
+    "notification_text": "{{title}} ha bajado a {{price}} en {{shop}}", "view_offer": "Ver oferta", "my_alerts": "Mis alertas",
+    "empty": "No tienes alertas. Créalas desde la ficha de un juego.", "game": "Juego", "target": "Precio objetivo", "status": "Estado",
+    "triggered": "Disparada", "active": "Activa", "remove": "Eliminar"
+  },
+  "upcoming": {
+    "title": "Próximos lanzamientos", "subtitle": "Precios de reserva de los juegos más esperados, del más barato al más caro.",
+    "loading": "Consultando tiendas, puede tardar unos segundos...", "release": "Lanzamiento", "no_offers": "Todavía no se puede reservar.",
+    "preorder_from": "Reserva desde"
+  },
+  "settings": {
+    "title": "Ajustes", "country": "País", "country_help": "Se usa para mostrar los precios regionales de las tiendas.", "currency": "Moneda",
+    "budget": "Presupuesto mensual", "language": "Idioma", "btn_save": "Guardar cambios", "saving": "Guardando...",
+    "saved": "Preferencias guardadas.", "error": "No se pudieron guardar las preferencias.",
+    "lang_es": "Español", "lang_en": "English", "lang_fr": "Français", "lang_de": "Deutsch"
+  },
+  "genres": {
+    "Action": "Acción", "Adventure": "Aventura", "RPG": "RPG", "Shooter": "Disparos", "Strategy": "Estrategia", "Indie": "Indie",
+    "Casual": "Casual", "Simulation": "Simulación", "Puzzle": "Puzles", "Arcade": "Arcade", "Platformer": "Plataformas",
+    "Massively Multiplayer": "Multijugador masivo", "Racing": "Carreras", "Sports": "Deportes", "Fighting": "Lucha", "Family": "Familiar",
+    "Board Games": "Juegos de mesa", "Educational": "Educativo", "Card": "Cartas"
   }
 }

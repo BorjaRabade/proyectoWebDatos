@@ -1,4 +1,5 @@
 const pool = require('../config/db');
+const { fetchGameSummaries } = require('../services/coreClient');
 const { isValidGameId, isValidUuid, isPositiveNumber, badRequest } = require('../utils/validation');
 
 const createAlert = async (req, res) => {
@@ -45,7 +46,12 @@ const getAlerts = async (req, res) => {
             FROM alerts WHERE user_id = $1 ORDER BY created_at DESC
         `;
         const { rows } = await pool.query(query, [req.user.userId]);
-        res.status(200).json(rows.map((row) => ({ ...row, target_price: Number(row.target_price) })));
+        const summaries = await fetchGameSummaries([...new Set(rows.map((row) => row.game_id))], { country: 'ES', currency: 'EUR' });
+        res.status(200).json(rows.map((row) => ({
+            ...row,
+            target_price: Number(row.target_price),
+            title: summaries[row.game_id]?.title || row.game_id,
+        })));
     } catch (error) {
         console.error(error);
         res.status(500).json({ error: 'Error al obtener las alertas' });

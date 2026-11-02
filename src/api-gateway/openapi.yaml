@@ -1,307 +1,715 @@
-openapi: 3.0.0
+openapi: 3.0.3
 info:
-  title: API Comparador de Videojuegos
-  description: Interfaz programática para consultar preferencias, listas de deseados, alertas e histórico de precios.
-  version: 1.0.0
+  title: TuScrap API
+  description: |
+    API pública del comparador de precios de videojuegos **TuScrap**, expuesta a través del API Gateway.
+
+    - **Users & Preferences** (Node.js + PostgreSQL): autenticación, preferencias, wishlist, alertas y notificaciones.
+    - **Core & AI Engine** (Python + MongoDB + Elasticsearch): catálogo, búsqueda difusa, precios por tienda,
+      histórico, próximos lanzamientos y optimizador de presupuesto.
+
+    Las rutas marcadas con 🔒 requieren `Authorization: Bearer <token>` (obtenido en `/api/v1/auth/login`).
+    Las rutas de administración requieren la cabecera `X-Admin-Key`.
+  version: 2.0.0
 servers:
   - url: http://localhost:8080
-    description: Servidor Local (API Gateway)
+    description: API Gateway (local)
+  - url: http://localhost:3000
+    description: Frontend nginx (proxy de /api hacia el gateway)
 tags:
+  - name: Auth
+    description: Registro, login con email/contraseña y login social con Steam
   - name: Usuarios
-    description: Gestión de preferencias y configuración del usuario
+    description: Preferencias del usuario (país, moneda, presupuesto, idioma)
   - name: Wishlist
-    description: Gestión de juegos deseados
+    description: Lista de deseados ordenada por prioridad
   - name: Alertas
-    description: Notificaciones de bajada de precio
-  - name: Core & Juegos
-    description: Estado del microservicio Core y sus bases de datos
+    description: Alertas de bajada de precio y notificaciones generadas
+  - name: Juegos
+    description: Catálogo, búsqueda difusa y metadatos (RAWG)
   - name: Precios
-    description: Registro y consulta de precios de videojuegos
+    description: Comparativa de precios actuales e histórico
+  - name: AI Engine
+    description: Optimizador de presupuesto
+  - name: Administración
+    description: Carga de catálogo, precios manuales y scraping bajo demanda
 
 paths:
-  /api/v1/users/me/preferences:
-    get:
-      summary: Obtiene las preferencias del usuario actual
-      tags: [Usuarios]
-      responses:
-        '200':
-          description: OK
-    put:
-      summary: Actualiza las preferencias del usuario
-      tags: [Usuarios]
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/PreferencesInput'
-      responses:
-        '200':
-          description: OK
-
-  /api/v1/users/me/wishlist:
-    get:
-      summary: Obtiene la lista de deseados ordenada por prioridad
-      tags: [Wishlist]
-      responses:
-        '200':
-          description: OK
+  # ---------------------------------------------------------------- AUTH
+  /api/v1/auth/register:
     post:
-      summary: Añade un videojuego a la lista de deseados
-      tags: [Wishlist]
+      tags: [Auth]
+      summary: Registra un nuevo usuario
       requestBody:
         required: true
         content:
           application/json:
-            schema:
-              type: object
-              properties:
-                game_id:
-                  type: string
-                  example: "game_cyberpunk2077"
-                priority:
-                  type: integer
-                  example: 1
+            schema: { $ref: '#/components/schemas/Credentials' }
       responses:
         '201':
-          description: Creado
-          
-  /api/v1/users/me/wishlist/{gameId}:
-    delete:
-      summary: Elimina un juego de la lista de deseados
-      tags: [Wishlist]
-      parameters:
-        - in: path
-          name: gameId
-          required: true
-          schema:
-            type: string
-          example: "game_cyberpunk2077"
+          description: Usuario registrado
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message: { type: string }
+                  user: { $ref: '#/components/schemas/User' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '409': { description: El email ya está registrado }
+        '429': { description: Demasiados intentos }
+
+  /api/v1/auth/login:
+    post:
+      tags: [Auth]
+      summary: Inicia sesión y devuelve un JWT válido 24 h
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/Credentials' }
       responses:
         '200':
-          description: Eliminado con éxito
+          description: Login correcto
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message: { type: string }
+                  token: { type: string }
+                  user: { $ref: '#/components/schemas/User' }
+        '401': { description: Credenciales inválidas }
+        '429': { description: Demasiados intentos }
 
-  /api/v1/users/me/alerts:
+  /api/v1/auth/me:
+    get:
+      tags: [Auth]
+      summary: 🔒 Datos del usuario autenticado
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/User' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+
+  /api/v1/auth/steam:
+    get:
+      tags: [Auth]
+      summary: Login social con Steam (OpenID 2.0) — redirige a steamcommunity.com
+      description: |
+        Abrir en el navegador. Tras autenticarse, Steam vuelve a `/api/v1/auth/steam/callback`,
+        que redirige a la SPA con el JWT en el fragmento: `/#token=<jwt>` (o `/#auth_error=steam`).
+      responses:
+        '302': { description: Redirección a Steam }
+
+  /api/v1/auth/steam/callback:
+    get:
+      tags: [Auth]
+      summary: Retorno de Steam; valida la firma OpenID y redirige a la SPA con el token
+      responses:
+        '302': { description: Redirección al frontend }
+
+  # ---------------------------------------------------------------- USUARIOS
+  /api/v1/users/me/preferences:
+    get:
+      tags: [Usuarios]
+      summary: 🔒 Obtiene las preferencias del usuario
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Preferences' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+    put:
+      tags: [Usuarios]
+      summary: 🔒 Actualiza país, moneda, presupuesto mensual e idioma
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/Preferences' }
+      responses:
+        '200': { description: Preferencias actualizadas }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+
+  # ---------------------------------------------------------------- WISHLIST
+  /api/v1/users/me/wishlist:
+    get:
+      tags: [Wishlist]
+      summary: 🔒 Wishlist ordenada por prioridad, con título, portada y mejor precio actual
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/WishlistItem' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
     post:
-      summary: Crea una alerta de precio para un juego
-      tags: [Alertas]
+      tags: [Wishlist]
+      summary: 🔒 Añade un juego (sin prioridad se coloca al final)
+      security: [{ bearerAuth: [] }]
       requestBody:
         required: true
         content:
           application/json:
             schema:
               type: object
+              required: [game_id]
               properties:
-                game_id:
-                  type: string
-                  example: "game_eldenring"
-                target_price:
-                  type: number
-                  example: 29.99
+                game_id: { type: string, example: elden-ring }
+                priority: { type: integer, minimum: 1, example: 1 }
+      responses:
+        '201': { description: Añadido }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+
+  /api/v1/users/me/wishlist/reorder:
+    patch:
+      tags: [Wishlist]
+      summary: 🔒 Cambia el orden de preferencia (estilo Steam)
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [game_ids]
+              properties:
+                game_ids:
+                  type: array
+                  description: Todos los juegos de la wishlist en el nuevo orden
+                  items: { type: string }
+                  example: [the-witcher-3-wild-hunt, elden-ring, cyberpunk-2077]
+      responses:
+        '200': { description: Lista reordenada }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+
+  /api/v1/users/me/wishlist/{gameId}:
+    delete:
+      tags: [Wishlist]
+      summary: 🔒 Elimina un juego de la wishlist
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { $ref: '#/components/parameters/GameIdPath' }
+      responses:
+        '200': { description: Eliminado }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { description: El juego no está en la lista }
+
+  # ---------------------------------------------------------------- ALERTAS
+  /api/v1/users/me/alerts:
+    get:
+      tags: [Alertas]
+      summary: 🔒 Lista las alertas del usuario (activas y disparadas)
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Alert' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+    post:
+      tags: [Alertas]
+      summary: 🔒 Crea una alerta (el umbral se guarda en la moneda preferida del usuario)
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [game_id, target_price]
+              properties:
+                game_id: { type: string, example: elden-ring }
+                target_price: { type: number, exclusiveMinimum: true, minimum: 0, example: 29.99 }
       responses:
         '201':
           description: Alerta creada
-          
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Alert' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+
   /api/v1/users/me/alerts/{alertId}:
     delete:
-      summary: Elimina una alerta activa
       tags: [Alertas]
+      summary: 🔒 Elimina una alerta
+      security: [{ bearerAuth: [] }]
       parameters:
         - in: path
           name: alertId
           required: true
-          schema:
-            type: string
-            format: uuid
+          schema: { type: string, format: uuid }
       responses:
-        '200':
-          description: Alerta eliminada
+        '200': { description: Alerta eliminada }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { description: Alerta no encontrada }
 
-  /api/v1/games/health:
+  /api/v1/users/me/notifications:
     get:
-      summary: Comprueba el estado del microservicio Core y sus bases de datos
-      tags:
-        - Core & Juegos
+      tags: [Alertas]
+      summary: 🔒 Últimas 50 notificaciones de bajada de precio
+      security: [{ bearerAuth: [] }]
       responses:
         '200':
           description: OK
-
-  /api/v1/games:
-    post:
-      summary: Añade un nuevo juego al catálogo (MongoDB + ElasticSearch)
-      tags: [Core & Juegos]
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              properties:
-                game_id:
-                  type: string
-                  example: "cyberpunk_2077"
-                title:
-                  type: string
-                  example: "Cyberpunk 2077"
-                genres:
-                  type: array
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  unread: { type: integer }
                   items:
-                    type: string
-                  example: ["RPG", "Acción"]
-      responses:
-        '200':
-          description: Juego guardado
+                    type: array
+                    items: { $ref: '#/components/schemas/Notification' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
 
+  /api/v1/users/me/notifications/read-all:
+    post:
+      tags: [Alertas]
+      summary: 🔒 Marca todas las notificaciones como leídas
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200': { description: OK }
+
+  /api/v1/users/me/notifications/{notificationId}/read:
+    patch:
+      tags: [Alertas]
+      summary: 🔒 Marca una notificación como leída
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - in: path
+          name: notificationId
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200': { description: OK }
+        '404': { description: Notificación no encontrada }
+
+  # ---------------------------------------------------------------- JUEGOS
   /api/v1/games/search:
     get:
-      summary: Búsqueda rápida de juegos mediante texto (Fuzzy Search)
-      tags: [Core & Juegos]
+      tags: [Juegos]
+      summary: Búsqueda difusa (Elasticsearch) por título, etiquetas o descripción y filtro por género
+      description: Si hay menos de 3 resultados se consulta RAWG y los juegos encontrados se añaden al catálogo.
       parameters:
         - in: query
           name: q
-          required: true
-          schema:
-            type: string
-          description: "Título del juego a buscar (ej. 'ciberpunk')"
+          schema: { type: string }
+          example: eldn ring
+          description: Texto a buscar (admite errores tipográficos). Vacío = mejor valorados.
+        - in: query
+          name: genre
+          schema: { type: string }
+          example: RPG
+        - in: query
+          name: limit
+          schema: { type: integer, minimum: 1, maximum: 50, default: 20 }
       responses:
         '200':
-          description: Resultados de la búsqueda
-  /api/v1/prices:
-    post:
-      summary: Registra un nuevo precio capturado de una tienda
+          description: Resultados
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Game' }
+
+  /api/v1/games/genres:
+    get:
+      tags: [Juegos]
+      summary: Géneros presentes en el catálogo
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { type: array, items: { type: string } }
+
+  /api/v1/games/trending:
+    get:
       tags: [Precios]
+      summary: Juegos con mayores descuentos capturados en los últimos 2 días
+      parameters:
+        - { $ref: '#/components/parameters/Country' }
+        - { $ref: '#/components/parameters/Currency' }
+      responses:
+        '200': { description: OK }
+
+  /api/v1/games/upcoming/compare:
+    get:
+      tags: [Precios]
+      summary: Próximos lanzamientos con sus precios de reserva, del más barato al más caro
+      description: Incluye las distintas ediciones a la venta. Cacheado 1 hora.
+      parameters:
+        - { $ref: '#/components/parameters/Country' }
+        - { $ref: '#/components/parameters/Currency' }
+        - in: query
+          name: limit
+          schema: { type: integer, minimum: 1, maximum: 20, default: 10 }
+      responses:
+        '200': { description: OK }
+        '503': { description: RAWG no configurado }
+
+  /api/v1/games/summary:
+    get:
+      tags: [Precios]
+      summary: Título, portada y mejor precio de varios juegos (sin scrapear)
+      parameters:
+        - in: query
+          name: ids
+          required: true
+          schema: { type: string }
+          example: elden-ring,cyberpunk-2077
+        - { $ref: '#/components/parameters/Country' }
+        - { $ref: '#/components/parameters/Currency' }
+      responses:
+        '200': { description: Mapa game_id -> resumen }
+
+  /api/v1/games/{gameId}:
+    get:
+      tags: [Juegos]
+      summary: Ficha del juego con metadatos de RAWG (sinopsis traducida y cacheada)
+      parameters:
+        - { $ref: '#/components/parameters/GameIdPath' }
+        - in: query
+          name: lang
+          schema: { type: string, enum: [es, en, fr, de], default: es }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Game' }
+        '404': { description: Juego no encontrado }
+
+  /api/v1/games/{gameId}/prices:
+    get:
+      tags: [Precios]
+      summary: Precio actual en cada tienda, convertido a la moneda pedida y ordenado de menor a mayor
+      description: |
+        Si los precios del país tienen más de `PRICE_TTL_MINUTES` (6 h por defecto) se vuelven a capturar:
+        scraping de la ficha de Steam (precio regional y ediciones) y ofertas de CheapShark (GOG, Humble, Fanatical...).
+      parameters:
+        - { $ref: '#/components/parameters/GameIdPath' }
+        - { $ref: '#/components/parameters/Country' }
+        - { $ref: '#/components/parameters/Currency' }
+        - in: query
+          name: format
+          schema: { type: string, enum: [Digital, Physical] }
+        - in: query
+          name: refresh
+          schema: { type: boolean, default: false }
+          description: Fuerza una nueva captura
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  game_id: { type: string }
+                  country: { type: string }
+                  currency: { type: string }
+                  updated_at: { type: string, format: date-time, nullable: true }
+                  best_offer: { $ref: '#/components/schemas/Offer' }
+                  offers:
+                    type: array
+                    items: { $ref: '#/components/schemas/Offer' }
+        '404': { description: Juego no encontrado }
+
+  /api/v1/games/{gameId}/history:
+    get:
+      tags: [Precios]
+      summary: Serie temporal de precios (MongoDB) para la gráfica
+      parameters:
+        - { $ref: '#/components/parameters/GameIdPath' }
+        - { $ref: '#/components/parameters/Country' }
+        - { $ref: '#/components/parameters/Currency' }
+        - in: query
+          name: days
+          schema: { type: integer, minimum: 1, maximum: 730, default: 180 }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Offer' }
+
+  /api/v1/games/health:
+    get:
+      tags: [Juegos]
+      summary: Estado del Core Service
+      responses:
+        '200': { description: OK }
+
+  # ---------------------------------------------------------------- AI ENGINE
+  /api/v1/ai/budget-optimizer:
+    post:
+      tags: [AI Engine]
+      summary: Mejor combinación de juegos de la wishlist que cabe en el presupuesto
+      description: |
+        Problema de la mochila 0/1 resuelto con programación dinámica. El valor de cada juego es mayor
+        cuanto más arriba esté en la wishlist (prioridad 1 = el más deseado).
       requestBody:
         required: true
         content:
           application/json:
             schema:
               type: object
+              required: [budget, items]
               properties:
-                game_id:
-                  type: string
-                  example: "rdr2"
-                shop:
-                  type: string
-                  example: "Steam"
-                actual_price:
-                  type: number
-                  example: 59.99
-                format:
-                  type: string
-                  example: "Digital"
-                currency:
-                  type: string
-                  example: "EUR"
+                budget: { type: number, example: 60 }
+                currency: { type: string, enum: [EUR, USD, GBP], default: EUR }
+                country: { type: string, example: ES }
+                items:
+                  type: array
+                  items:
+                    type: object
+                    properties:
+                      game_id: { type: string, example: elden-ring }
+                      priority: { type: integer, example: 1 }
       responses:
         '200':
-          description: Precio registrado correctamente
+          description: Combinación óptima
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  budget: { type: number }
+                  currency: { type: string }
+                  total: { type: number }
+                  remaining: { type: number }
+                  selected: { type: array, items: { type: object } }
+                  not_selected: { type: array, items: { type: object } }
+                  without_price: { type: array, items: { type: string } }
+        '422': { description: Cuerpo no válido }
 
-  /api/v1/prices/{gameId}:
-    get:
-      summary: Obtiene el histórico de precios de un juego específico
-      tags: [Precios]
-      parameters:
-        - in: path
-          name: gameId
-          required: true
-          schema:
-            type: string
-          example: "rdr2"
+  # ---------------------------------------------------------------- ADMIN
+  /api/v1/games:
+    post:
+      tags: [Administración]
+      summary: Alta o actualización manual de un juego (MongoDB + Elasticsearch)
+      security: [{ adminKey: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [game_id, title]
+              properties:
+                game_id: { type: string, example: mi-juego }
+                title: { type: string, example: Mi Juego }
+                genres: { type: array, items: { type: string } }
+                steam_app_id: { type: string, example: '1091500' }
       responses:
-        '200':
-          description: Histórico devuelto correctamente
+        '200': { description: Juego guardado }
+        '401': { description: Falta X-Admin-Key }
+
+  /api/v1/games/import:
+    post:
+      tags: [Administración]
+      summary: Importa juegos desde RAWG (por búsqueda o los más populares)
+      security: [{ adminKey: [] }]
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                query: { type: string, example: zelda }
+                pages: { type: integer, minimum: 1, maximum: 10, default: 1 }
+      responses:
+        '200': { description: Importación completada }
+
+  /api/v1/prices:
+    post:
+      tags: [Administración]
+      summary: Registra un precio manual (p. ej. tiendas físicas)
+      security: [{ adminKey: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [game_id, shop, actual_price, format, currency, country]
+              properties:
+                game_id: { type: string, example: elden-ring }
+                shop: { type: string, example: GAME }
+                actual_price: { type: number, example: 39.95 }
+                regular_price: { type: number, example: 49.95 }
+                format: { type: string, enum: [Physical, Digital] }
+                edition: { type: string, default: Standard }
+                currency: { type: string, enum: [EUR, USD, GBP] }
+                country: { type: string, example: ES }
+                url: { type: string }
+      responses:
+        '200': { description: Precio registrado (y alertas evaluadas) }
+        '401': { description: Falta X-Admin-Key }
+        '404': { description: Juego no encontrado }
 
   /api/v1/scraper/trigger/{gameId}:
     post:
-      summary: Ejecuta el motor de web scraping para un juego
-      tags: [Scraper]
+      tags: [Administración]
+      summary: Fuerza la captura de precios de un juego
+      security: [{ adminKey: [] }]
       parameters:
-        - in: path
-          name: gameId
-          required: true
-          schema:
-            type: string
-          example: "cyberpunk_2077"
+        - { $ref: '#/components/parameters/GameIdPath' }
+        - { $ref: '#/components/parameters/Country' }
       responses:
-        '200':
-          description: Precio extraído y guardado correctamente
+        '200': { description: Captura realizada }
+        '401': { description: Falta X-Admin-Key }
 
-  /api/v1/metadata/{gameTitle}:
-    get:
-      summary: Obtiene metadatos de un videojuego desde una API externa (RAWG/IGDB)
-      tags: [Metadatos Externos]
-      parameters:
-        - in: path
-          name: gameTitle
-          required: true
-          schema:
-            type: string
-          example: "cyberpunk 2077"
-      responses:
-        '200':
-          description: Metadatos recuperados
-  /api/v1/users/auth/register:
+  /api/v1/scraper/refresh-tracked:
     post:
-      summary: Registra un nuevo usuario
-      tags: [Usuarios]
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              properties:
-                email:
-                  type: string
-                  example: "usuario@test.com"
-                password:
-                  type: string
-                  example: "123456"
-                country:
-                  type: string
-                  example: "ES"
-                currency:
-                  type: string
-                  example: "EUR"
-                monthly_budget:
-                  type: number
-                  example: 50.00
+      tags: [Administración]
+      summary: Ejecuta ahora el refresco periódico de precios de los juegos seguidos
+      security: [{ adminKey: [] }]
       responses:
-        '201':
-          description: Usuario registrado
-
-  /api/v1/users/auth/login:
-    post:
-      summary: Inicia sesión y obtiene el token JWT
-      tags: [Usuarios]
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              properties:
-                email:
-                  type: string
-                  example: "usuario@test.com"
-                password:
-                  type: string
-                  example: "123456"
-      responses:
-        '200':
-          description: Login exitoso con Token devuelto
+        '200': { description: OK }
 
 components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+    adminKey:
+      type: apiKey
+      in: header
+      name: X-Admin-Key
+
+  parameters:
+    GameIdPath:
+      in: path
+      name: gameId
+      required: true
+      schema: { type: string }
+      example: elden-ring
+    Country:
+      in: query
+      name: country
+      schema: { type: string, pattern: '^[A-Za-z]{2}$', default: ES }
+    Currency:
+      in: query
+      name: currency
+      schema: { type: string, enum: [EUR, USD, GBP], default: EUR }
+
+  responses:
+    Unauthorized:
+      description: Token ausente, inválido o caducado
+    ValidationError:
+      description: Datos de entrada no válidos
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              error: { type: string }
+              details: { type: array, items: { type: string } }
+
   schemas:
-    PreferencesInput:
+    Credentials:
+      type: object
+      required: [email, password]
+      properties:
+        email: { type: string, format: email, example: usuario@test.com }
+        password: { type: string, minLength: 6, example: '123456' }
+    User:
       type: object
       properties:
-        country:
-          type: string
-          example: 'US'
-        currency:
-          type: string
-          example: 'USD'
-        monthly_budget:
-          type: number
-          example: 120.50
+        id: { type: string, format: uuid }
+        email: { type: string, nullable: true }
+        display_name: { type: string, nullable: true }
+        country: { type: string, example: ES }
+        currency: { type: string, example: EUR }
+        monthly_budget: { type: number, example: 50 }
+        language: { type: string, example: es }
+    Preferences:
+      type: object
+      required: [country, currency, monthly_budget]
+      properties:
+        country: { type: string, example: ES, description: ISO 3166-1 alfa-2 }
+        currency: { type: string, enum: [EUR, USD, GBP] }
+        monthly_budget: { type: number, minimum: 0, example: 120.5 }
+        language: { type: string, enum: [es, en, fr, de] }
+    Game:
+      type: object
+      properties:
+        game_id: { type: string, example: elden-ring }
+        title: { type: string, example: Elden Ring }
+        description: { type: string }
+        genres: { type: array, items: { type: string } }
+        tags: { type: array, items: { type: string } }
+        platforms: { type: array, items: { type: string } }
+        release_date: { type: string, format: date, nullable: true }
+        rating: { type: number, nullable: true }
+        cover_image_url: { type: string, nullable: true }
+    Offer:
+      type: object
+      properties:
+        shop: { type: string, example: Steam }
+        edition: { type: string, example: Standard }
+        format: { type: string, enum: [Digital, Physical] }
+        region: { type: string, example: ES, description: País o GLOBAL }
+        price: { type: number, description: Precio original en la moneda de la tienda }
+        currency: { type: string, example: EUR }
+        regular_price: { type: number, nullable: true }
+        discount_percent: { type: integer }
+        converted_price: { type: number, nullable: true, description: Precio en la moneda pedida }
+        converted_currency: { type: string }
+        url: { type: string, nullable: true }
+        source: { type: string, enum: [steam-scraper, cheapshark, manual] }
+        capture_date: { type: string, format: date-time }
+    WishlistItem:
+      type: object
+      properties:
+        game_id: { type: string }
+        priority: { type: integer }
+        added_at: { type: string, format: date-time }
+        title: { type: string }
+        cover_image_url: { type: string, nullable: true }
+        best_offer: { $ref: '#/components/schemas/Offer' }
+    Alert:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        game_id: { type: string }
+        target_price: { type: number }
+        currency: { type: string }
+        created_at: { type: string, format: date-time }
+        triggered_at: { type: string, format: date-time, nullable: true }
+    Notification:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        alert_id: { type: string, format: uuid, nullable: true }
+        game_id: { type: string }
+        game_title: { type: string }
+        price: { type: number }
+        currency: { type: string }
+        shop: { type: string }
+        url: { type: string }
+        created_at: { type: string, format: date-time }
+        read_at: { type: string, format: date-time, nullable: true }

@@ -39,6 +39,17 @@ def test_steam_parser_normalizes_standard_edition_name():
     assert steam.parse_store_page(html, "1091500", "es")[0].edition == "Standard"
 
 
+def test_steam_parser_skips_bundles_and_strips_base_title_prefix():
+    html = STEAM_HTML.replace(
+        "Buy Cyberpunk 2077: Ultimate Edition</h2>", "Buy Cyberpunk 2077 - Phantom Pack</h2>"
+    ).replace("</body>", """
+<div class="game_area_purchase_game">
+  <h2 class="title">Buy Cyberpunk Collection BUNDLE (?)</h2>
+  <div data-price-final="9999"></div>
+</div></body>""")
+    assert [o.edition for o in steam.parse_store_page(html, "1091500", "es")] == ["Standard", "Phantom Pack"]
+
+
 def test_steam_parser_returns_nothing_without_price_currency():
     assert steam.parse_store_page("<html><body>Free to play</body></html>", "1", "es") == []
 

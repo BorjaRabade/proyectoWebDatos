@@ -1,0 +1,5 @@
+# Normalizar finales de línea a LF en el repositorio (los contenedores son Linux)
+* text=auto eol=lf
+*.pdf binary
+*.png binary
+*.jpg binary

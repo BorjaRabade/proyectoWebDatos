@@ -185,8 +185,8 @@ def resolve_store_ids(db: Database, game: dict) -> dict:
 def localized(db: Database, game: dict, lang: str) -> dict:
     """Devuelve el juego con la sinopsis traducida, cacheando la traducción en Mongo.
     Los géneros (lista cerrada de RAWG) se traducen en el frontend con i18n."""
-    public = {k: v for k, v in game.items() if k != "translations"}
-    description = game.get("description") or ""
+    description = rawg.clean_description(game.get("description") or "")
+    public = {**{k: v for k, v in game.items() if k != "translations"}, "description": description}
     if lang == "en" or not description:
         return public
     cached = (game.get("translations") or {}).get(lang, {}).get("description")
@@ -194,4 +194,4 @@ def localized(db: Database, game: dict, lang: str) -> dict:
         cached = translation.translate_texts([description], lang)[0]
         if cached != description:  # solo se cachea si la traducción ha funcionado
             db.games.update_one({"game_id": game["game_id"]}, {"$set": {f"translations.{lang}.description": cached}})
-    return {**public, "description": cached}
+    return {**public, "description": rawg.clean_description(cached)}
