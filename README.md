@@ -2,7 +2,7 @@
 
 Comparador de precios de videojuegos multiplataforma. Reúne en una sola vista los precios de distintas tiendas, guarda su evolución en el tiempo, avisa cuando un juego baja de un precio objetivo y propone qué juegos de la lista de deseados comprar sin salirse del presupuesto.
 
-Proyecto de la asignatura **Desarrollo de Aplicaciones para la Web de Datos**. La presentación original está en [`presentation/`](presentation/Presentacion_BorjaRabadeCarballo.pdf).
+Proyecto de la asignatura **Desarrollo de Aplicaciones para la Web de Datos**. La presentación original está en [`presentation/`](presentation/Propuesta_BorjaRabadeCarballo.pdf).
 
 ---
 
