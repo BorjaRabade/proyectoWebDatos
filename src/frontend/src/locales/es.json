@@ -3,7 +3,7 @@
   "common": { "loading": "Cargando...", "error": "Ha ocurrido un error. Inténtalo de nuevo.", "clear": "Limpiar" },
   "nav": {
     "main": "Navegación principal", "home": "Inicio", "wishlist": "Lista de deseados", "alerts": "Alertas",
-    "upcoming": "Próximos lanzamientos", "settings": "Ajustes", "logout": "Cerrar sesión"
+    "upcoming": "Próximos lanzamientos", "settings": "Ajustes", "logout": "Cerrar sesión", "assistant": "Asistente IA"
   },
   "auth": {
     "login_title": "Iniciar sesión", "register_title": "Crear cuenta", "email": "Correo electrónico", "password": "Contraseña",
@@ -37,6 +37,33 @@
     "budget": "Presupuesto", "btn_optimize": "Calcular mejor combinación", "optimizing": "Calculando...", "total": "Gasto", "remaining": "Te sobra",
     "selected": "Juegos recomendados", "nothing_fits": "Ningún juego cabe en el presupuesto.", "not_selected": "Fuera del presupuesto",
     "without_price": "Sin precio disponible"
+  },
+  "assistant": {
+      "title": "Asistente de compra",
+      "subtitle": "Pregunta en lenguaje natural: consulta los precios reales de TuScrap antes de responder.",
+      "empty": "¿En qué te ayudo? Prueba con una de estas preguntas:",
+      "placeholder": "Escribe tu pregunta (Enter para enviar, Mayús+Enter para salto de línea)",
+      "send": "Enviar",
+      "thinking": "Consultando tiendas y precios...",
+      "new_chat": "Nueva conversación",
+      "you": "Tú",
+      "bot": "Asistente",
+      "tools_used": "Datos consultados",
+      "error_rate": "Has hecho muchas preguntas seguidas. Espera unos segundos e inténtalo de nuevo.",
+      "error_unavailable": "El asistente no está disponible ahora mismo.",
+      "disclaimer": "Respuestas generadas por IA (openai/gpt-oss-120b vía Groq) a partir de los datos de TuScrap. Comprueba el precio en la tienda antes de comprar.",
+      "suggestion_deals": "¿Cuáles son las mejores ofertas ahora mismo?",
+      "suggestion_lowest": "¿Está Elden Ring en su precio más bajo?",
+      "suggestion_budget": "¿Qué juegos de mi lista compro con mi presupuesto?",
+      "suggestion_rpg": "Recomiéndame un RPG barato",
+      "tool": {
+          "search_games": "búsqueda",
+          "get_game_prices": "precios",
+          "get_price_history": "histórico",
+          "get_top_deals": "ofertas",
+          "get_my_wishlist": "tu lista",
+          "optimize_my_wishlist": "optimizador"
+      }
   },
   "alerts": {
     "title": "Alertas y notificaciones", "notifications_title": "Notificaciones", "notifications_empty": "No tienes notificaciones.",

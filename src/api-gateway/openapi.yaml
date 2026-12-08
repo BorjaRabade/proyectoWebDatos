@@ -30,7 +30,7 @@ tags:
   - name: Precios
     description: Comparativa de precios actuales e histórico
   - name: AI Engine
-    description: Optimizador de presupuesto
+    description: Optimizador de presupuesto y asistente de compra con LLM
   - name: Administración
     description: Carga de catálogo, precios manuales y scraping bajo demanda
 
@@ -503,6 +503,65 @@ paths:
                   not_selected: { type: array, items: { type: object } }
                   without_price: { type: array, items: { type: string } }
         '422': { description: Cuerpo no válido }
+
+  /api/v1/ai/assistant:
+    post:
+      tags: [AI Engine]
+      summary: Asistente de compra con LLM (Groq · openai/gpt-oss-120b)
+      description: |
+        Agente conversacional. El modelo responde usando herramientas que ejecutan el código del Core
+        (búsqueda, precios, histórico, ofertas, wishlist y optimizador), así que las cifras salen de los
+        datos reales. Usa el país, la moneda y el idioma del usuario. La conversación la guarda el cliente
+        y se envía completa en cada petición. Límite: ASSISTANT_RATE_LIMIT_PER_MINUTE preguntas por usuario.
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [messages]
+              properties:
+                messages:
+                  type: array
+                  minItems: 1
+                  maxItems: 20
+                  description: Conversación hasta ahora; el último mensaje debe ser del usuario
+                  items:
+                    type: object
+                    required: [role, content]
+                    properties:
+                      role: { type: string, enum: [user, assistant] }
+                      content: { type: string, maxLength: 2000 }
+            example:
+              messages:
+                - { role: user, content: '¿Está Elden Ring en su precio más bajo?' }
+      responses:
+        '200':
+          description: Respuesta del asistente
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  reply: { type: string, description: Respuesta en el idioma del usuario }
+                  tools_used:
+                    type: array
+                    items: { type: string, enum: [search_games, get_game_prices, get_price_history, get_top_deals, get_my_wishlist, optimize_my_wishlist] }
+                  games:
+                    type: array
+                    description: Juegos mencionados en la respuesta, para enlazar a su ficha
+                    items:
+                      type: object
+                      properties:
+                        game_id: { type: string }
+                        title: { type: string }
+                        cover_image_url: { type: string, nullable: true }
+        '401': { description: Falta el token o no es válido }
+        '422': { description: Conversación no válida }
+        '429': { description: Demasiadas preguntas seguidas o cuota del LLM agotada (cabecera Retry-After) }
+        '502': { description: El LLM no ha podido responder }
+        '503': { description: Asistente no configurado (falta GROQ_API_KEY) }
 
   # ---------------------------------------------------------------- ADMIN
   /api/v1/games:

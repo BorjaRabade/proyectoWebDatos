@@ -3,7 +3,7 @@
   "common": { "loading": "Wird geladen...", "error": "Es ist ein Fehler aufgetreten. Bitte versuche es erneut.", "clear": "Zurücksetzen" },
   "nav": {
     "main": "Hauptnavigation", "home": "Start", "wishlist": "Wunschliste", "alerts": "Preisalarme",
-    "upcoming": "Neuerscheinungen", "settings": "Einstellungen", "logout": "Abmelden"
+    "upcoming": "Neuerscheinungen", "settings": "Einstellungen", "logout": "Abmelden", "assistant": "KI-Assistent"
   },
   "auth": {
     "login_title": "Anmelden", "register_title": "Konto erstellen", "email": "E-Mail", "password": "Passwort",
@@ -37,6 +37,33 @@
     "budget": "Budget", "btn_optimize": "Beste Kombination berechnen", "optimizing": "Wird berechnet...", "total": "Ausgaben", "remaining": "Übrig",
     "selected": "Empfohlene Spiele", "nothing_fits": "Kein Spiel passt ins Budget.", "not_selected": "Über dem Budget",
     "without_price": "Kein Preis verfügbar"
+  },
+  "assistant": {
+      "title": "Einkaufsassistent",
+      "subtitle": "Frag in normaler Sprache: Er prüft die echten Preise von TuScrap, bevor er antwortet.",
+      "empty": "Wie kann ich helfen? Probiere eine dieser Fragen:",
+      "placeholder": "Frage eingeben (Enter zum Senden, Umschalt+Enter für neue Zeile)",
+      "send": "Senden",
+      "thinking": "Shops und Preise werden geprüft...",
+      "new_chat": "Neues Gespräch",
+      "you": "Du",
+      "bot": "Assistent",
+      "tools_used": "Geprüfte Daten",
+      "error_rate": "Du hast mehrere Fragen hintereinander gestellt. Warte ein paar Sekunden und versuche es erneut.",
+      "error_unavailable": "Der Assistent ist gerade nicht verfügbar.",
+      "disclaimer": "KI-generierte Antworten (openai/gpt-oss-120b über Groq) auf Basis der TuScrap-Daten. Prüfe den Preis im Shop vor dem Kauf.",
+      "suggestion_deals": "Was sind gerade die besten Angebote?",
+      "suggestion_lowest": "Ist Elden Ring auf dem niedrigsten Preis?",
+      "suggestion_budget": "Welche Spiele meiner Wunschliste kaufe ich mit meinem Budget?",
+      "suggestion_rpg": "Empfiehl mir ein günstiges RPG",
+      "tool": {
+          "search_games": "Suche",
+          "get_game_prices": "Preise",
+          "get_price_history": "Verlauf",
+          "get_top_deals": "Angebote",
+          "get_my_wishlist": "deine Wunschliste",
+          "optimize_my_wishlist": "Optimierer"
+      }
   },
   "alerts": {
     "title": "Preisalarme und Benachrichtigungen", "notifications_title": "Benachrichtigungen", "notifications_empty": "Du hast keine Benachrichtigungen.",

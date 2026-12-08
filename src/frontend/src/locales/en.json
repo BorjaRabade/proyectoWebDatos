@@ -3,7 +3,7 @@
   "common": { "loading": "Loading...", "error": "Something went wrong. Please try again.", "clear": "Clear" },
   "nav": {
     "main": "Main navigation", "home": "Home", "wishlist": "Wishlist", "alerts": "Alerts",
-    "upcoming": "Upcoming releases", "settings": "Settings", "logout": "Log out"
+    "upcoming": "Upcoming releases", "settings": "Settings", "logout": "Log out", "assistant": "AI assistant"
   },
   "auth": {
     "login_title": "Log in", "register_title": "Create account", "email": "Email", "password": "Password",
@@ -37,6 +37,33 @@
     "budget": "Budget", "btn_optimize": "Calculate best combination", "optimizing": "Calculating...", "total": "Spent", "remaining": "Left over",
     "selected": "Recommended games", "nothing_fits": "No game fits the budget.", "not_selected": "Over budget",
     "without_price": "No price available"
+  },
+  "assistant": {
+      "title": "Shopping assistant",
+      "subtitle": "Ask in plain language: it checks TuScrap's real prices before answering.",
+      "empty": "How can I help? Try one of these questions:",
+      "placeholder": "Type your question (Enter to send, Shift+Enter for a new line)",
+      "send": "Send",
+      "thinking": "Checking stores and prices...",
+      "new_chat": "New conversation",
+      "you": "You",
+      "bot": "Assistant",
+      "tools_used": "Data checked",
+      "error_rate": "You asked several questions in a row. Wait a few seconds and try again.",
+      "error_unavailable": "The assistant is not available right now.",
+      "disclaimer": "AI-generated answers (openai/gpt-oss-120b via Groq) based on TuScrap's data. Check the price in the store before buying.",
+      "suggestion_deals": "What are the best deals right now?",
+      "suggestion_lowest": "Is Elden Ring at its lowest price?",
+      "suggestion_budget": "Which games from my wishlist should I buy with my budget?",
+      "suggestion_rpg": "Recommend me a cheap RPG",
+      "tool": {
+          "search_games": "search",
+          "get_game_prices": "prices",
+          "get_price_history": "history",
+          "get_top_deals": "deals",
+          "get_my_wishlist": "your wishlist",
+          "optimize_my_wishlist": "optimizer"
+      }
   },
   "alerts": {
     "title": "Alerts and notifications", "notifications_title": "Notifications", "notifications_empty": "You have no notifications.",

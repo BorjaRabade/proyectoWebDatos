@@ -25,7 +25,15 @@ TRACKED_GAME_DAYS = _int_env("TRACKED_GAME_DAYS", 30)
 # Nº de páginas (40 juegos/página) de RAWG que se importan si el catálogo está vacío
 SEED_PAGES = _int_env("SEED_PAGES", 2)
 
-HTTP_USER_AGENT = os.getenv("HTTP_USER_AGENT", "TuScrap/1.0 (academic project; price comparison)")
+# Asistente con LLM (Groq, API compatible con OpenAI). Sin GROQ_API_KEY el asistente responde 503.
+GROQ_API_KEY = os.getenv("GROQ_API_KEY", "")
+GROQ_MODEL = os.getenv("GROQ_MODEL", "openai/gpt-oss-120b")
+GROQ_REASONING_EFFORT = os.getenv("GROQ_REASONING_EFFORT", "low")  # low | medium | high
+LLM_TIMEOUT_SECONDS = 45
+ASSISTANT_MAX_STEPS = _int_env("ASSISTANT_MAX_STEPS", 6)  # máximo de rondas de herramientas por pregunta
+ASSISTANT_RATE_LIMIT_PER_MINUTE = _int_env("ASSISTANT_RATE_LIMIT_PER_MINUTE", 8)  # por usuario
+
+HTTP_USER_AGENT =os.getenv("HTTP_USER_AGENT", "TuScrap/1.0 (academic project; price comparison)")
 HTTP_TIMEOUT_SECONDS = 15
 
 SUPPORTED_CURRENCIES = ("EUR", "USD", "GBP")

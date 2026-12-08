@@ -8,6 +8,7 @@ const NOTIFICATIONS_POLL_MS = 60000;
 const NAV_ITEMS = [
   { route: 'home', path: '#/', icon: '⌂', label: 'nav.home' },
   { route: 'wishlist', path: '#/wishlist', icon: '♡', label: 'nav.wishlist' },
+  { route: 'assistant', path: '#/assistant', icon: '✦', label: 'nav.assistant' },
   { route: 'alerts', path: '#/alerts', icon: '🔔', label: 'nav.alerts' },
   { route: 'upcoming', path: '#/upcoming', icon: '📅', label: 'nav.upcoming' },
   { route: 'settings', path: '#/settings', icon: '⚙', label: 'nav.settings' },

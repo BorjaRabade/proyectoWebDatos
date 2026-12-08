@@ -66,6 +66,8 @@ services:
       - PRICE_TTL_MINUTES=${PRICE_TTL_MINUTES:-360}
       - SCRAPE_INTERVAL_MINUTES=${SCRAPE_INTERVAL_MINUTES:-360}
       - SEED_PAGES=${SEED_PAGES:-2}
+      - GROQ_API_KEY=${GROQ_API_KEY:-}
+      - GROQ_MODEL=${GROQ_MODEL:-openai/gpt-oss-120b}
     depends_on:
       mongo-db:
         condition: service_healthy

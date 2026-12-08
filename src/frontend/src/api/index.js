@@ -40,4 +40,5 @@ export const gamesApi = {
 
 export const aiApi = {
   optimizeBudget: (body) => data(client.post('/api/v1/ai/budget-optimizer', body)),
+  assistant: (messages) => data(client.post('/api/v1/ai/assistant', { messages })),
 };
